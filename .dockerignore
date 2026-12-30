@@ -22,4 +22,4 @@
 **/values.dev.yaml
 LICENSE
 README.md
-!**/ bin/Release/net9.0/publish
+!**/ bin/Release/net10.0/publish

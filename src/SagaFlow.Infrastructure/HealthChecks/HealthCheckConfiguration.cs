@@ -20,24 +20,7 @@ public static class HealthCheckConfiguration
                 tags: new[] { "database", "postgres" });
         }
 
-        var rabbitMqHost = configuration["RabbitMq:Host"] ?? "localhost";
-        var rabbitMqUsername = configuration["RabbitMq:Username"] ?? "guest";
-        var rabbitMqPassword = configuration["RabbitMq:Password"] ?? "guest";
-
-        healthChecksBuilder.AddRabbitMQ(
-            sp => 
-            {
-                var factory = new RabbitMQ.Client.ConnectionFactory
-                {
-                    HostName = rabbitMqHost,
-                    UserName = rabbitMqUsername,
-                    Password = rabbitMqPassword
-                };
-                return Task.Run(async () => await factory.CreateConnectionAsync()).GetAwaiter().GetResult();
-            },
-            name: "rabbitmq",
-            tags: new[] { "messaging", "rabbitmq" });
-
+        // RabbitMQ is covered by the bus health check that MassTransit registers.
         return services;
     }
 }
