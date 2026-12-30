@@ -1,3 +1,4 @@
+using System.Data;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using SagaFlow.Infrastructure.HealthChecks;
@@ -23,6 +24,10 @@ builder.Services.AddMassTransitWithRabbitMq(builder.Configuration, cfg =>
         {
             r.ExistingDbContext<OrderSagaDbContext>();
             r.UsePostgres();
+
+            // Each saga row is locked while it is handled. The default, Serializable, also makes
+            // unrelated orders conflict with each other.
+            r.IsolationLevel = IsolationLevel.ReadCommitted;
         });
 });
 
@@ -30,6 +35,13 @@ builder.Services.AddMassTransitWithRabbitMq(builder.Configuration, cfg =>
 builder.Services.AddInfrastructureHealthChecks(builder.Configuration);
 
 var app = builder.Build();
+
+// Used by docker-compose. Elsewhere, apply migrations with "dotnet ef database update".
+if (app.Configuration.GetValue<bool>("MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<OrderSagaDbContext>().Database.Migrate();
+}
 
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())

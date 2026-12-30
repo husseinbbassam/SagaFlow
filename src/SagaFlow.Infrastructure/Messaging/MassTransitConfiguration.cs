@@ -14,6 +14,9 @@ public static class MassTransitConfiguration
     {
         services.AddMassTransit(x =>
         {
+            // Queue names such as "process-payment" are part of the contract between services.
+            x.SetKebabCaseEndpointNameFormatter();
+
             configureSagas?.Invoke(x);
 
             x.UsingRabbitMq((context, cfg) =>
@@ -34,11 +37,9 @@ public static class MassTransitConfiguration
                     maxInterval: TimeSpan.FromSeconds(30),
                     intervalDelta: TimeSpan.FromSeconds(2)));
 
-                cfg.UseDelayedRedelivery(r => r.Exponential(
-                    retryLimit: 3,
-                    minInterval: TimeSpan.FromSeconds(5),
-                    maxInterval: TimeSpan.FromMinutes(1),
-                    intervalDelta: TimeSpan.FromSeconds(5)));
+                // Hold outgoing messages until the consumer or saga has finished. Otherwise a retry after
+                // a failed database commit sends them again, which can charge a customer twice.
+                cfg.UseInMemoryOutbox(context);
 
                 cfg.ConfigureEndpoints(context);
             });

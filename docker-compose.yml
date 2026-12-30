@@ -45,6 +45,7 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:8080
+      - MigrateOnStartup=true
       - ConnectionStrings__SagaDb=Host=postgres;Port=5432;Database=sagaflow;Username=postgres;Password=postgres
       - RabbitMq__Host=rabbitmq
       - RabbitMq__Username=guest

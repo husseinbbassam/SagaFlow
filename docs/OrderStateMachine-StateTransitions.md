@@ -102,7 +102,7 @@ The `StockUnavailableEvent` represents a critical failure point that requires **
    .IfElse(
        context => !string.IsNullOrEmpty(context.Saga.TransactionId),
        compensate => compensate
-           .Send(context => new RefundPayment(...)),
+           .Send(RefundPaymentQueue, context => new RefundPayment(...)),
        skipRefund => skipRefund
            .Publish(context => new OrderCancelled(...))
            .Finalize()
@@ -175,14 +175,13 @@ This enables:
 - Messages may be redelivered on failure
 - All handlers must be **idempotent**
 
-### Exactly-Once Processing
-- MassTransit + EF Core provides **inbox pattern**
-- Duplicate messages are detected and skipped
+### No Exactly-Once Processing
+- No durable inbox or outbox is configured, so a redelivered command can run twice
+- Duplicate replies do not change a saga that has already moved on
 
 ### Retry Policy
 From infrastructure configuration:
-- **Exponential backoff**: 5 retries (2s, 4s, 8s, 16s, 30s)
-- **Delayed redelivery**: 3 retries (5s, 30s, 60s)
+- **Exponential backoff**: 5 retries (2-30 seconds), then the message moves to an `_error` queue
 - Ensures transient failures are handled gracefully
 
 ## Testing the StockUnavailable Flow
@@ -207,15 +206,15 @@ From infrastructure configuration:
    - PaymentService: "Refund completed"
    - OrderService: "Order cancelled"
 
-3. **Query Database**:
+3. **Query Database** while the order is being processed. The row is deleted when the saga finishes:
    ```sql
    SELECT "CorrelationId", "CurrentState", "FailureReason", "TransactionId", "ReservationId"
    FROM saga."OrderStates"
    WHERE "CorrelationId" = '<your-order-id>';
    ```
 
-   **Expected Result** (for StockUnavailable scenario):
-   - CurrentState: NULL (finalized)
+   **Expected Result** (while the refund is running):
+   - CurrentState: "Compensating"
    - FailureReason: "Stock unavailable for products: ..."
    - TransactionId: "TXN-..." (exists)
    - ReservationId: NULL (never reserved)
@@ -243,6 +242,6 @@ The `OrderStateMachine` handles the `StockUnavailable` failure by:
 4. **Conditionally sending** a `RefundPayment` command if payment was processed
 5. **Waiting** for the refund to complete (`PaymentRefundedEvent`)
 6. **Publishing** an `OrderCancelled` event to notify the system
-7. **Finalizing** the saga to mark it as complete (soft delete)
+7. **Finalizing** the saga to mark it as complete, which deletes its row
 
 This ensures **data consistency** across distributed services while maintaining **system availability** during failures.
