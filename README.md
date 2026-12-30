@@ -1,16 +1,16 @@
 # SagaFlow Project
 
-A distributed event-driven saga orchestrator system built with .NET 9, MassTransit, RabbitMQ, and PostgreSQL.
+A distributed event-driven saga orchestrator system built with .NET 10, MassTransit, RabbitMQ, and PostgreSQL.
 
 ## Overview
 
-SagaFlow demonstrates a robust implementation of the **Saga Pattern** for managing distributed transactions across microservices using event-driven architecture. The system coordinates order processing, payment handling, and inventory management with automatic compensating transactions on failures.
+SagaFlow demonstrates the **Saga Pattern** for managing distributed transactions across microservices using event-driven architecture. The system coordinates order processing, payment handling, and inventory management with automatic compensating transactions on failures.
 
 ## Architecture
 
 ### Technology Stack
 
-- **.NET 9** with C# 13 features (Primary Constructors, File-scoped namespaces)
+- **.NET 10** with modern C# (Primary Constructors, File-scoped namespaces)
 - **MassTransit** - State machine and message bus orchestration
 - **RabbitMQ** - Message broker for asynchronous communication
 - **PostgreSQL** - Saga state persistence with Entity Framework Core
@@ -26,7 +26,8 @@ SagaFlow/
 │   ├── SagaFlow.OrderService/        # Web API hosting the Saga State Machine
 │   ├── SagaFlow.PaymentService/      # Worker service for payment processing
 │   └── SagaFlow.InventoryService/    # Worker service for stock reservation
-├── docker-compose.yml                # Infrastructure services
+├── tests/SagaFlow.SagaTests/         # State machine and service contract tests
+├── docker-compose.yml                # Infrastructure and all three services
 └── README.md
 ```
 
@@ -67,7 +68,7 @@ graph TD
 
 ### 3. Resiliency
 - **Exponential backoff retry policy** (5 retries, 2-30 seconds)
-- **Delayed redelivery** (3 retries, 5-60 seconds)
+- Messages that still fail are moved to an `_error` queue
 - Message durability with RabbitMQ
 
 ### 4. Observability
@@ -79,15 +80,24 @@ graph TD
 
 ### Prerequisites
 
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop)
+
+### Run Everything with Docker
+
+```bash
+docker compose up --build
+```
+
+This starts the infrastructure and all three services, and applies the database migrations.
+The API listens on http://localhost:8080. The steps below are for running the services from source instead.
 
 ### Infrastructure Setup
 
-Start RabbitMQ and PostgreSQL:
+Start only RabbitMQ and PostgreSQL:
 
 ```bash
-docker-compose up -d
+docker compose up -d postgres rabbitmq
 ```
 
 **Services:**
@@ -127,7 +137,7 @@ dotnet run
 
 ### Testing the Saga
 
-Submit an order via HTTP POST:
+Submit an order via HTTP POST (use port 8080 when running with Docker):
 
 ```bash
 curl -X POST http://localhost:5000/api/orders \
@@ -152,6 +162,9 @@ curl -X POST http://localhost:5000/api/orders \
   "message": "Order submitted successfully"
 }
 ```
+
+Payment fails for about 10% of orders and stock is missing for about 20%, so submitting a few
+orders shows all three outcomes in the service logs.
 
 ### Health Checks
 
@@ -204,17 +217,17 @@ Edit `appsettings.json` in each service:
 ```csharp
 Initially(
     When(OrderSubmittedEvent)
-        .Send(context => new ProcessPayment(...))
+        .Send(ProcessPaymentQueue, context => new ProcessPayment(...))
         .TransitionTo(ProcessingPayment));
 
 During(ProcessingPayment,
     When(PaymentApprovedEvent)
-        .Send(context => new ReserveInventory(...))
+        .Send(ReserveInventoryQueue, context => new ReserveInventory(...))
         .TransitionTo(ReservingInventory));
 
 During(ReservingInventory,
     When(StockUnavailableEvent)
-        .Send(context => new RefundPayment(...))
+        .Send(RefundPaymentQueue, context => new RefundPayment(...))
         .TransitionTo(Compensating));
 ```
 
@@ -239,7 +252,7 @@ public class ProcessPaymentConsumer(ILogger<ProcessPaymentConsumer> logger)
 dotnet build
 ```
 
-### Run Tests (if available)
+### Run Tests
 ```bash
 dotnet test
 ```
@@ -249,6 +262,13 @@ dotnet test
 cd src/SagaFlow.OrderService
 dotnet ef migrations add <MigrationName>
 ```
+
+## Known Limitations
+
+- Payment and inventory are simulated with random results.
+- There is no outbox or inbox: a crash between saving the saga and sending a command can lose the
+  command, and a redelivered command can run twice. MassTransit's Entity Framework outbox covers both.
+- A saga that waits for a lost reply stays open, because no timeout is scheduled.
 
 ## Clean Architecture Principles
 

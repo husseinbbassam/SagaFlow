@@ -31,7 +31,7 @@ This docker-compose.yml orchestrates all services required for the SagaFlow dist
 #### OrderService
 - **Container**: sagaflow-orderservice
 - **Port**: 8080
-- **Type**: Web API (.NET 9)
+- **Type**: Web API (.NET 10)
 - **Purpose**: Hosts the OrderStateMachine saga orchestrator
 - **Dependencies**: PostgreSQL (saga persistence), RabbitMQ (messaging)
 - **Health Check**: HTTP GET /health every 30 seconds
@@ -39,7 +39,7 @@ This docker-compose.yml orchestrates all services required for the SagaFlow dist
 
 #### PaymentService
 - **Container**: sagaflow-paymentservice
-- **Type**: Worker Service (.NET 9)
+- **Type**: Worker Service (.NET 10)
 - **Purpose**: Processes payment commands and publishes payment events
 - **Dependencies**: RabbitMQ (messaging)
 - **Behavior**: 
@@ -51,7 +51,7 @@ This docker-compose.yml orchestrates all services required for the SagaFlow dist
 
 #### InventoryService
 - **Container**: sagaflow-inventoryservice
-- **Type**: Worker Service (.NET 9)
+- **Type**: Worker Service (.NET 10)
 - **Purpose**: Manages inventory reservations
 - **Dependencies**: RabbitMQ (messaging)
 - **Behavior**:
