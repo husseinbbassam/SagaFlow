@@ -37,6 +37,10 @@ public static class MassTransitConfiguration
                     maxInterval: TimeSpan.FromSeconds(30),
                     intervalDelta: TimeSpan.FromSeconds(2)));
 
+                // Hold outgoing messages until the consumer or saga has finished. Otherwise a retry after
+                // a failed database commit sends them again, which can charge a customer twice.
+                cfg.UseInMemoryOutbox(context);
+
                 cfg.ConfigureEndpoints(context);
             });
         });

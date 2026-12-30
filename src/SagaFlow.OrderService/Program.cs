@@ -1,3 +1,4 @@
+using System.Data;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using SagaFlow.Infrastructure.HealthChecks;
@@ -23,6 +24,10 @@ builder.Services.AddMassTransitWithRabbitMq(builder.Configuration, cfg =>
         {
             r.ExistingDbContext<OrderSagaDbContext>();
             r.UsePostgres();
+
+            // Each saga row is locked while it is handled. The default, Serializable, also makes
+            // unrelated orders conflict with each other.
+            r.IsolationLevel = IsolationLevel.ReadCommitted;
         });
 });
 

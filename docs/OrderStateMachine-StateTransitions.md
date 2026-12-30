@@ -176,7 +176,7 @@ This enables:
 - All handlers must be **idempotent**
 
 ### No Exactly-Once Processing
-- No inbox or outbox is configured, so a duplicate command can run twice
+- No durable inbox or outbox is configured, so a redelivered command can run twice
 - Duplicate replies do not change a saga that has already moved on
 
 ### Retry Policy

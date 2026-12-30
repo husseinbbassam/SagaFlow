@@ -69,6 +69,7 @@ graph TD
 ### 3. Resiliency
 - **Exponential backoff retry policy** (5 retries, 2-30 seconds)
 - Messages that still fail are moved to an `_error` queue
+- **In-memory outbox**: a retry never sends a command that belongs to a failed attempt
 - Message durability with RabbitMQ
 
 ### 4. Observability
@@ -266,7 +267,7 @@ dotnet ef migrations add <MigrationName>
 ## Known Limitations
 
 - Payment and inventory are simulated with random results.
-- There is no outbox or inbox: a crash between saving the saga and sending a command can lose the
+- Outgoing messages are held in memory until the saga is saved. A crash at that moment can lose a
   command, and a redelivered command can run twice. MassTransit's Entity Framework outbox covers both.
 - A saga that waits for a lost reply stays open, because no timeout is scheduled.
 
