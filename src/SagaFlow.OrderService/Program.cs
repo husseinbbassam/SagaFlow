@@ -31,6 +31,13 @@ builder.Services.AddInfrastructureHealthChecks(builder.Configuration);
 
 var app = builder.Build();
 
+// Used by docker-compose. Elsewhere, apply migrations with "dotnet ef database update".
+if (app.Configuration.GetValue<bool>("MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<OrderSagaDbContext>().Database.Migrate();
+}
+
 // Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {

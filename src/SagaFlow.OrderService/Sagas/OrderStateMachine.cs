@@ -6,6 +6,11 @@ namespace SagaFlow.OrderService.Sagas;
 
 public class OrderStateMachine : MassTransitStateMachine<OrderState>
 {
+    // Commands go to one queue each. The names match the consumers' endpoint names.
+    private static readonly Uri ProcessPaymentQueue = new("queue:process-payment");
+    private static readonly Uri ReserveInventoryQueue = new("queue:reserve-inventory");
+    private static readonly Uri RefundPaymentQueue = new("queue:refund-payment");
+
     public State? ProcessingPayment { get; private set; }
     public State? PaymentProcessed { get; private set; }
     public State? ReservingInventory { get; private set; }
@@ -41,7 +46,7 @@ public class OrderStateMachine : MassTransitStateMachine<OrderState>
                     context.Saga.CreatedAt = context.Message.Timestamp;
                     context.Saga.OrderItemsJson = System.Text.Json.JsonSerializer.Serialize(context.Message.Items);
                 })
-                .Send(context => new ProcessPayment(
+                .Send(ProcessPaymentQueue, context => new ProcessPayment(
                     context.Message.OrderId,
                     context.Message.CustomerId,
                     context.Message.TotalAmount,
@@ -54,7 +59,7 @@ public class OrderStateMachine : MassTransitStateMachine<OrderState>
                 {
                     context.Saga.TransactionId = context.Message.TransactionId;
                 })
-                .Send(context => new ReserveInventory(
+                .Send(ReserveInventoryQueue, context => new ReserveInventory(
                     context.Message.OrderId,
                     !string.IsNullOrEmpty(context.Saga.OrderItemsJson)
                         ? System.Text.Json.JsonSerializer.Deserialize<List<OrderItem>>(context.Saga.OrderItemsJson) ?? []
@@ -93,7 +98,7 @@ public class OrderStateMachine : MassTransitStateMachine<OrderState>
                 .IfElse(
                     context => !string.IsNullOrEmpty(context.Saga.TransactionId),
                     compensate => compensate
-                        .Send(context => new RefundPayment(
+                        .Send(RefundPaymentQueue, context => new RefundPayment(
                             context.Message.OrderId,
                             context.Saga.TransactionId!,
                             context.Saga.TotalAmount,
